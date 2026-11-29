@@ -39,7 +39,7 @@ BRAND_CHOICES = [
         ('Mazda', 'Mazda'),
         ('Mercedes Benz', 'Mercedes Benz'),
         ('Mitsubishi', 'Mitsubishi'),
-        ('Nizzan', 'Nizzan'),
+        ('Nissan', 'Nissan'),
         ('Peugeot', 'Peugeot'),
         ('Renault', 'Renault'),
         ('Seat', 'Seat'),
@@ -67,10 +67,10 @@ SERVICE_TYPE_CHOICES = [
 ('Chapista', 'Chapista'),
 ('Tren delantero', 'Tren delantero'),
 ('Electricidad', 'Electricidad'),
-('Carga Nafta', 'Carga Nafta'),
+# ('Carga Nafta', 'Carga Nafta'),
 ('Pinchadura', 'Pinchadura'),
-('Me hizo un ruido', 'Me hizo un ruido'),
-('Cualquier otra cosa', 'Cualquier otra cosa'),
+# ('Me hizo un ruido', 'Me hizo un ruido'),
+('No Listado', 'No Listado'),
 
 ]
 
