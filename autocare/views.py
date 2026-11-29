@@ -1,11 +1,12 @@
-from asyncio.log import logger
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, get_user_model
 from django.views.generic import TemplateView, ListView, DetailView
 from .models import Vehicle, Service
 from django.views import View
 from .forms import RegisterForm, ProfileForm, UserForm, VehicleForm, ServiceForm
+from .utils import is_mechanic, get_group_names, can_add_vehicle, MAX_VEHICULOS_PARTICULAR
 from django.contrib.auth.models import Group, User
+from django.contrib import messages
 from django.urls import reverse_lazy
 from django.views.generic.edit import DeleteView
 from django.contrib.auth.views import LoginView
@@ -15,13 +16,6 @@ from django.http import HttpResponse, HttpResponseRedirect
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Q
 
-
-# Vehículos a los que el usuario tiene acceso: los propios y, si es mecánico,
-# los que tiene asignados. Para cualquier otro vehículo las vistas devuelven 404
-# (no 403), así no se revela qué IDs existen.
-def accessible_vehicles(user):
-    return Vehicle.objects.filter(Q(owner=user) | Q(car_mechanic=user)).distinct()
-
 # importo estos recursos para crear una vista personalizada de restablecimiento de contraseña
 #from django.contrib.auth.views import PasswordResetView
 from django.core.mail import EmailMultiAlternatives
@@ -30,9 +24,12 @@ from django.utils.html import strip_tags
 from django.conf import settings
 
 
-# importo estos recursos para crear una vista personalizada de restablecimiento de contraseña
-from django.core.mail import EmailMultiAlternatives
-from django.template.loader import render_to_string
+# Vehículos a los que el usuario tiene acceso: los propios y, si es mecánico,
+# los que tiene asignados. Para cualquier otro vehículo las vistas devuelven 404
+# (no 403), así no se revela qué IDs existen.
+def accessible_vehicles(user):
+    return Vehicle.objects.filter(Q(owner=user) | Q(car_mechanic=user)).distinct()
+
 
 # pagina de antes de loguearse
 class CeroView(TemplateView):
@@ -112,46 +109,31 @@ class RegisterView(View):
 class ProfileView(LoginRequiredMixin, TemplateView):
     template_name = 'profile/profile.html'
 
-    def get_queryset(self):
-        queryset = super().get_queryset()
-        # if self.request.user.groups.filter(name='Mecanicos').exists():
-        if self.request.user.is_anonymous:
-            return queryset.none()
-        else:
-            return queryset.filter(owner=self.request.user)
-
-    def get_context_data(self, **kwargs):
+    def get_context_data(self, user_form=None, profile_form=None, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
-        context['assigned_vehicles'] = Vehicle.objects.filter(owner=user)
 
-        # lógica para la vista de estado de asignación
-        context['vehicles'] = Vehicle.objects.filter(owner=user)
-        context['assignment_status'] = [
-            {'plate': vehicle.plate, 'status': 'A' if vehicle.car_mechanic else 'U'}
-            for vehicle in context['vehicles']
-        ]
+        owned_vehicles = Vehicle.objects.filter(owner=user)
+        context['object_list'] = owned_vehicles
+        context['cantidad_vehiculos'] = owned_vehicles.count()
 
-        if self.request.user.is_anonymous:
-            context['object_list'] = Vehicle.objects.none()
+        # vehículos asignados: solo tienen sentido para mecánicos
+        if is_mechanic(user):
+            context['assigned_vehicles'] = Vehicle.objects.filter(car_mechanic=user)
         else:
-            context['object_list'] = Vehicle.objects.filter(owner=self.request.user)
-            #para contar la cantidad de vehiculos, cuento la cantidad de object_list de la linea anterior:
-            context['cantidad_vehiculos'] = context['object_list'].count()
-            # Vehículos asignados al mecánico
-            if user.profile.is_mechanic:
-                assigned_vehicles = Vehicle.objects.filter(car_mechanic=user)
-                print("query de vehiculos asignados: ", assigned_vehicles)
-                print("usuario: ", user)
-                print("contador de vehiculos asignados: ", assigned_vehicles.count())
-                context['assigned_vehicles'] = assigned_vehicles
+            context['assigned_vehicles'] = Vehicle.objects.none()
 
-        context ['user_form'] = UserForm(instance=user)
-        context ['profile_form'] = ProfileForm(instance=user.profile)
+        # nombre del grupo (Mecanicos / Particulares) para mostrar en la card
+        group_names = sorted(get_group_names(user))
+        context['group_name'] = group_names[0] if group_names else ''
+
+        # si vienen formularios con errores (desde post), se usan esos
+        context['user_form'] = user_form or UserForm(instance=user)
+        context['profile_form'] = profile_form or ProfileForm(instance=user.profile)
         return context
 
     def post(self, request, *args, **kwargs):
-        user = self.request.user
+        user = request.user
         user_form = UserForm(request.POST, instance=user)
         profile_form = ProfileForm(request.POST, request.FILES, instance=user.profile)
 
@@ -161,11 +143,9 @@ class ProfileView(LoginRequiredMixin, TemplateView):
             # si todo está ok, redirecciono a la página de perfil actualizada
             return redirect('profile')
 
-        #si alguno de los datos no es válido
-        context = self.get_context_data
-        context['user_form'] = user_form
-        context['profile_form'] = profile_form
-        return render(request, 'profile/profile.html', context)
+        # si alguno de los datos no es válido, se vuelve a mostrar el perfil con los errores
+        context = self.get_context_data(user_form=user_form, profile_form=profile_form)
+        return self.render_to_response(context)
 
 
 class VehicleListView(LoginRequiredMixin, ListView):
@@ -179,40 +159,38 @@ class VehicleListView(LoginRequiredMixin, ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
-        context['form'] = VehicleForm()
-        # pruebo inicializar assigned_vehicles para que el template lo tome
-        context['assigned_vehicles'] = Vehicle.objects.none()
+        user_vehicles = self.object_list
+        context.setdefault('form', VehicleForm())
+        context['object_list'] = user_vehicles
+        context['cantidad_vehiculos'] = user_vehicles.count()
 
-        if user.is_anonymous:
-            context['object_list'] = Vehicle.objects.none()
-            context['cantidad_vehiculos'] = 0
+        # vehículos asignados al mecánico
+        if is_mechanic(user):
+            context['assigned_vehicles'] = Vehicle.objects.filter(car_mechanic=user)
         else:
-            user_vehicles = Vehicle.objects.filter(owner=user)
-            context['object_list'] = user_vehicles
-            context['cantidad_vehiculos'] = user_vehicles.count()
-            
-            # Vehículos asignados al mecánico
-            if user.profile.is_mechanic:
-                assigned_vehicles = Vehicle.objects.filter(car_mechanic=user)
-                print("query de vehiculos asignados: ", assigned_vehicles)
-                print("usuario: ", user)
-                print("contador de vehiculos asignados: ", assigned_vehicles.count())
-                context['assigned_vehicles'] = assigned_vehicles
-        
-        print("Context: ", context) # Imprimir el contexto para comprobar su contenido
+            context['assigned_vehicles'] = Vehicle.objects.none()
         return context
 
     def post(self, request, *args, **kwargs):
+        # el límite de vehículos se valida también en el servidor (no solo ocultando el botón)
+        cantidad = Vehicle.objects.filter(owner=request.user).count()
+        if not can_add_vehicle(request.user, cantidad):
+            messages.error(
+                request,
+                f'Alcanzaste el máximo de {MAX_VEHICULOS_PARTICULAR} vehículos para cuentas particulares.'
+            )
+            return redirect('profile')
+
         form = VehicleForm(request.POST)
         if form.is_valid():
             vehicle = form.save(commit=False)
             vehicle.owner = request.user
             vehicle.save()
             return redirect('profile')
-        else:
-            context = self.get_context_data()
-            context['form'] = form
-            return self.render_to_response(context)
+
+        self.object_list = self.get_queryset()
+        context = self.get_context_data(form=form)
+        return self.render_to_response(context)
 
 
 # Aquí vamos a agregar un botón para descargar en CSV todos los servicios hechos al auto.

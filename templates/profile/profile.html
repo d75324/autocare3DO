@@ -1,33 +1,29 @@
 {% extends 'base.html' %}
 {% block content %}
-{# is_mechanic es un método que consulta la BD: lo evaluamos una sola vez #}
-{% with is_mechanic=user.profile.is_mechanic %}
+{# is_mechanic viene del context processor autocare.context_processors.user_navbar #}
 
 <hr>
 <div class="container my-3">
   <div class="row">
 
-    {# Bloque Profile: en la próxima etapa, cambiar a {% if not is_mechanic %} #}
+    {# Bloque Profile: cuando el navbar de mecánicos tenga el desplegable, cambiar a {% if not is_mechanic %} #}
     <div class="col-md-4">
       {% include 'includes/_profile_card.html' %}
     </div>
 
-    {# Vehículos propios: en la próxima etapa, usar col-12 si is_mechanic #}
+    {# Vehículos propios: en esa misma etapa, usar col-12 si is_mechanic #}
     <div class="col-md-8">
       {% include 'includes/_owned_vehicles_card.html' %}
     </div>
 
     {% if is_mechanic %}
-    <div class="col-12">
-      {% include 'includes/_assigned_vehicles_card.html' %}
-    </div>
+      <div class="col-12">
+        {% include 'includes/_assigned_vehicles_card.html' %}
+      </div>
     {% endif %}
 
   </div>
 </div>
 
-{% endwith %}
-
-{# El modal se mantiene fuera del layout para poder moverlo a base.html cuando el navbar lo necesite #}
-{% include 'includes/_edit_profile_modal.html' %}
+{# El modal de Editar Perfil ahora se incluye en base.html #}
 {% endblock %}
