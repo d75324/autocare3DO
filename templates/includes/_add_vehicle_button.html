@@ -1,0 +1,6 @@
+{# Botón Agregar Vehículo. Requiere cantidad_vehiculos en el contexto. Parámetro opcional: btn_class #}
+{% if cantidad_vehiculos < 3 %}
+  <a class="btn {{ btn_class|default:'btn-danger' }}" href="{% url 'vehicle_list' %}">Agregar Vehículo</a>
+{% else %}
+  <a class="btn {{ btn_class|default:'btn-danger' }} disabled" href="#" aria-disabled="true">Agregar Vehículo</a>
+{% endif %}

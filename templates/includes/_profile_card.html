@@ -1,0 +1,15 @@
+{# Card de perfil (usuarios Particulares) #}
+<div class="card border rounded-2 shadow p-3 mb-3">
+  <div class="card-body">
+    <img class="img-thumbnail rounded-circle mb-3" src="{{ user.profile.image.url }}" alt="{{ user.username }}" style="width: 100px;">
+    <h3>{{ user.first_name }} {{ user.last_name }}</h3>
+    <h5>{{ group_name }}</h5>
+    <hr>
+    {% include 'includes/_profile_info.html' %}
+    <hr>
+    <div class="d-flex justify-content-center gap-3 my-3">
+      {% include 'includes/_edit_profile_button.html' %}
+      {% include 'includes/_add_vehicle_button.html' %}
+    </div>
+  </div>
+</div>

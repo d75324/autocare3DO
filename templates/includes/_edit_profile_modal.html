@@ -1,0 +1,61 @@
+{# Modal para editar perfil. Hace POST explícito a 'profile' para funcionar desde cualquier página. #}
+<div class="modal fade" id="editProfileModal" tabindex="-1" aria-labelledby="editProfileModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+
+      <div class="modal-header">
+        <h3 class="modal-title" id="editProfileModalLabel">Editar Perfil</h3>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+
+      <form action="{% url 'profile' %}" method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="modal-body">
+          <div class="d-flex">
+            <img class="img-thumbnail rounded-circle mb-3 mx-auto" src="{{ user.profile.image.url }}" alt="{{ user.username }}" style="width: 100px;">
+          </div>
+
+          <div class="mb-3">
+            <label for="ep_image" class="form-label">Imagen de Perfil</label>
+            <input class="form-control" type="file" name="image" id="ep_image" accept="image/*">
+          </div>
+
+          <div class="row g-2">
+            <div class="col-md-6 mb-3">
+              <label for="ep_first_name" class="form-label">Nombre</label>
+              <input type="text" class="form-control" name="first_name" id="ep_first_name" value="{{ user.first_name }}">
+            </div>
+            <div class="col-md-6 mb-3">
+              <label for="ep_last_name" class="form-label">Apellido</label>
+              <input type="text" class="form-control" name="last_name" id="ep_last_name" value="{{ user.last_name }}">
+            </div>
+
+            <div class="col-md-6 mb-3">
+              <label for="ep_address" class="form-label">Dirección</label>
+              <input type="text" class="form-control" name="address" id="ep_address" value="{{ user.profile.address|default:'' }}">
+            </div>
+            <div class="col-md-6 mb-3">
+              <label for="ep_location" class="form-label">Localidad</label>
+              <input type="text" class="form-control" name="location" id="ep_location" value="{{ user.profile.location|default:'' }}">
+            </div>
+
+            <div class="col-md-6 mb-3">
+              <label for="ep_telephone" class="form-label">Teléfono</label>
+              <input type="text" class="form-control" name="telephone" id="ep_telephone" value="{{ user.profile.telephone|default:'' }}">
+            </div>
+            <div class="col-md-6 mb-3">
+              <label for="ep_email" class="form-label">Email</label>
+              <input type="email" class="form-control" id="ep_email" value="{{ user.email }}" disabled>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+          <button type="submit" class="btn btn-primary">Guardar Cambios</button>
+        </div>
+      </form>
+
+    </div>
+  </div>
+</div>
