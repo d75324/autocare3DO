@@ -40,18 +40,19 @@
             </a>
           </li>
 
-          <!-- SOLO visible si está autenticado Y es particular -->
+          <!-- ===== SOLO visible si está autenticado Y es particular ===== -->
           {% if user.profile.is_particular %}
             <li class="nav-item">
-              <a class="nav-link" href="{% url 'mechanics' %}">
+              <!-- <a class="nav-link" href="{% url 'mechanics' %}"></a> -->
+              <a class="nav-link" href="#">
                 <i class="fas fa-wrench me-1"></i>
-                Mecánicos en mi área
+                Mecánicos en mi área <i>(proximamente)</i>
               </a>
             </li>
           {% endif %}
           
         {% else %}
-          <!-- Menú para visitantes sin autenticar -->
+          <!-- Menú para visitantes sin autenticar (GUEST) -->
           <li class="nav-item">
             <a class="nav-link" href="{% url 'home' %}">
               <i class="fas fa-home me-1"></i>
@@ -70,12 +71,12 @@
               ¿Por qué AutoCare?
             </a>
           </li>
-          <li class="nav-item">
-            <a class="nav-link" href="{% url 'mechanics' %}">
+          <!-- <li class="nav-item">
+            <a class="nav-link disabled" href="{% url 'mechanics' %}">
               <i class="fas fa-wrench me-1"></i>
                 Mecanicos
             </a>
-          </li>
+          </li> -->
         {% endif %}
       </ul>
 
