@@ -174,7 +174,7 @@ class UserForm(forms.ModelForm):
 class ProfileForm(forms.ModelForm):
     class Meta:
         model = Profile
-        fields = ['image', 'address', 'location', 'telephone']
+        fields = ['image', 'address', 'location', 'city', 'telephone']
 
 
 # formulario para carga de vehiculos
