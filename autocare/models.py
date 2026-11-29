@@ -67,9 +67,7 @@ SERVICE_TYPE_CHOICES = [
 ('Chapista', 'Chapista'),
 ('Tren delantero', 'Tren delantero'),
 ('Electricidad', 'Electricidad'),
-# ('Carga Nafta', 'Carga Nafta'),
 ('Pinchadura', 'Pinchadura'),
-# ('Me hizo un ruido', 'Me hizo un ruido'),
 ('No Listado', 'No Listado'),
 
 ]
