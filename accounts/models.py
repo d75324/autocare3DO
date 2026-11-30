@@ -105,7 +105,14 @@ def create_user_profile(sender, instance, created, **kwargs):
         Profile.objects.create(user=instance)
     
 def save_user_profile(sender, instance, **kwargs):
-    instance.profile.save()
+    # usuarios creados antes de que existieran los perfiles (p. ej. un superusuario viejo)
+    # no tienen Profile: se crea en vez de fallar (si no, ni siquiera pueden iniciar sesión,
+    # porque el login guarda last_login y dispara esta señal)
+    profile = getattr(instance, 'profile', None)
+    if profile is None:
+        Profile.objects.create(user=instance)
+    else:
+        profile.save()
 
 # -- SIGNALS -- # 
 # automatiza la relación entre los usuarios (User) y sus perfiles (Profile): Cuando pasa algo importante en un modelo, Django "grita" un aviso a todo el proyecto, y si hay funciones escuchando ese grito, se ejecutan automáticamente.

@@ -1,6 +1,12 @@
-{# Botón Agregar Vehículo. Requiere cantidad_vehiculos en el contexto. Parámetro opcional: btn_class #}
-{% if cantidad_vehiculos < 3 %}
-  <a class="btn {{ btn_class|default:'btn-danger' }}" href="{% url 'vehicle_list' %}">Agregar Vehículo</a>
+{# Botón Agregar Vehículo. puede_agregar_vehiculo viene del context processor. #}
+{# Parámetros opcionales: btn_class (clases CSS), icon (True para mostrar el ícono) #}
+{% if puede_agregar_vehiculo %}
+  <a class="{{ btn_class|default:'btn btn-danger' }}" href="{% url 'vehicle_list' %}">
+    {% if icon %}<i class="fas fa-plus me-1"></i>{% endif %}Agregar Vehículo
+  </a>
 {% else %}
-  <a class="btn {{ btn_class|default:'btn-danger' }} disabled" href="#" aria-disabled="true">Agregar Vehículo</a>
+  <a class="{{ btn_class|default:'btn btn-danger' }} disabled" href="{% url 'vehicle_list' %}" aria-disabled="true" tabindex="-1"
+     title="Alcanzaste el máximo de vehículos para cuentas particulares">
+    {% if icon %}<i class="fas fa-plus me-1"></i>{% endif %}Agregar Vehículo
+  </a>
 {% endif %}

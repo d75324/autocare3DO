@@ -112,13 +112,16 @@ class ProfileView(LoginRequiredMixin, TemplateView):
     def get_context_data(self, user_form=None, profile_form=None, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
+        mechanic = is_mechanic(user)
+        # se pasa explícitamente para que la página no dependa del context processor
+        context['is_mechanic'] = mechanic
 
         owned_vehicles = Vehicle.objects.filter(owner=user)
         context['object_list'] = owned_vehicles
         context['cantidad_vehiculos'] = owned_vehicles.count()
 
         # vehículos asignados: solo tienen sentido para mecánicos
-        if is_mechanic(user):
+        if mechanic:
             context['assigned_vehicles'] = Vehicle.objects.filter(car_mechanic=user)
         else:
             context['assigned_vehicles'] = Vehicle.objects.none()
@@ -340,5 +343,3 @@ class MechanicsView(TemplateView):
         context['total_mechanics'] = mecanicos_list.count()
         
         return context
-
-

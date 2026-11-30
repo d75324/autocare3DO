@@ -1,18 +1,20 @@
 {% extends 'base.html' %}
 {% block content %}
-{# is_mechanic viene del context processor autocare.context_processors.user_navbar #}
+{# is_mechanic lo pasa ProfileView (y también el context processor user_navbar) #}
 
 <hr>
 <div class="container my-3">
   <div class="row">
 
-    {# Bloque Profile: cuando el navbar de mecánicos tenga el desplegable, cambiar a {% if not is_mechanic %} #}
-    <div class="col-md-4">
-      {% include 'includes/_profile_card.html' %}
-    </div>
+    {% if not is_mechanic %}
+      {# Particulares: card de perfil a la izquierda #}
+      <div class="col-md-4">
+        {% include 'includes/_profile_card.html' %}
+      </div>
+    {% endif %}
 
-    {# Vehículos propios: en esa misma etapa, usar col-12 si is_mechanic #}
-    <div class="col-md-8">
+    {# Mecánicos: los datos de perfil están en el desplegable del navbar, así que esto ocupa todo el ancho #}
+    <div class="{% if is_mechanic %}col-12{% else %}col-md-8{% endif %}">
       {% include 'includes/_owned_vehicles_card.html' %}
     </div>
 
@@ -25,5 +27,5 @@
   </div>
 </div>
 
-{# El modal de Editar Perfil ahora se incluye en base.html #}
+{# El modal de Editar Perfil se incluye en base.html #}
 {% endblock %}

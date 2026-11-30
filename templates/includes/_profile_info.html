@@ -1,5 +1,5 @@
-{# Datos de contacto del usuario. Reutilizable en la card de perfil y en el dropdown del navbar. #}
+{# Datos de contacto del usuario. Se usa en la card de perfil y en el desplegable del navbar. #}
 <p><strong>Correo Electrónico:</strong> {{ user.email }}</p>
 <p><strong>Teléfono:</strong> {{ user.profile.telephone|default:"—" }}</p>
 <p><strong>Domicilio:</strong> {{ user.profile.address|default:"—" }}</p>
-<p><strong>Ciudad:</strong> {{ user.profile.location|default:"—" }}</p>
+<p><strong>Ciudad:</strong> {{ user.profile.city|default:"—" }}</p>

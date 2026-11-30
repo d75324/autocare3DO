@@ -1,4 +1,5 @@
-{# Modal para editar perfil. Hace POST explícito a 'profile' para funcionar desde cualquier página. #}
+{# Modal para editar perfil. Se incluye en base.html (solo usuarios autenticados).
+   Hace POST a 'profile', así funciona desde cualquier página. #}
 <div class="modal fade" id="editProfileModal" tabindex="-1" aria-labelledby="editProfileModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
@@ -11,6 +12,13 @@
       <form action="{% url 'profile' %}" method="post" enctype="multipart/form-data">
         {% csrf_token %}
         <div class="modal-body">
+          {% if user_form.errors or profile_form.errors %}
+            <div class="alert alert-danger">
+              {{ user_form.non_field_errors }}{{ profile_form.non_field_errors }}
+              {% for field in user_form %}{% for error in field.errors %}<div>{{ field.label }}: {{ error }}</div>{% endfor %}{% endfor %}
+              {% for field in profile_form %}{% for error in field.errors %}<div>{{ field.label }}: {{ error }}</div>{% endfor %}{% endfor %}
+            </div>
+          {% endif %}
           <div class="d-flex">
             <img class="img-thumbnail rounded-circle mb-3 mx-auto" src="{{ user.profile.image.url }}" alt="{{ user.username }}" style="width: 100px;">
           </div>
@@ -35,8 +43,13 @@
               <input type="text" class="form-control" name="address" id="ep_address" value="{{ user.profile.address|default:'' }}">
             </div>
             <div class="col-md-6 mb-3">
-              <label for="ep_location" class="form-label">Localidad</label>
+              <label for="ep_location" class="form-label">Barrio</label>
               <input type="text" class="form-control" name="location" id="ep_location" value="{{ user.profile.location|default:'' }}">
+            </div>
+
+            <div class="col-md-6 mb-3">
+              <label for="ep_city" class="form-label">Ciudad</label>
+              <input type="text" class="form-control" name="city" id="ep_city" value="{{ user.profile.city|default:'' }}">
             </div>
 
             <div class="col-md-6 mb-3">

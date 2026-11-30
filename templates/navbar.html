@@ -1,26 +1,21 @@
 {% load static %}
+{# is_mechanic viene del context processor autocare.context_processors.user_navbar.            #}
+{# Usuarios autenticados sin grupo (p. ej. un superusuario) usan la variante "particular".     #}
 
-{% if user.is_authenticated %}
-  {% if user.profile.is_mechanic %}
-    <nav class="navbar navbar-expand-lg fixed-top navbar-mechanic">
-  {% elif user.profile.is_particular %}
-    <nav class="navbar navbar-expand-lg fixed-top navbar-particular">
-  {% endif %}
-{% else %}
-  <nav class="navbar navbar-expand-lg fixed-top navbar-guest">
-{% endif %}
+<nav class="navbar navbar-expand-lg fixed-top {% if not user.is_authenticated %}navbar-guest{% elif is_mechanic %}navbar-mechanic{% else %}navbar-particular{% endif %}">
 
   <div class="container-fluid" style="max-width: 1200px; margin: 0 auto; padding: 0 2rem;">
     <!-- Logo -->
-    <a class="navbar-brand d-flex align-items-center" href="
-    {% if user.is_authenticated %}
-    	{% url 'profile' %}
-    {% else %}{% url 'home' %}
-    	{% endif %}
-    ">
-      <img src="{% static 'your_app/img/logoautos.png' %}" alt="AutoCare" style="height: 40px; margin-right: 0.5rem;" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
-      <i class="fas fa-car" style="display: none;"></i>
-      <span class="navbar-brand-text">AutoCare</span>
+    <a class="navbar-brand d-flex align-items-center" href="{% if user.is_authenticated %}{% url 'profile' %}{% else %}{% url 'home' %}{% endif %}">
+      {% if is_mechanic and user.profile.image %}
+        {# Mecánicos: logo del taller (imagen cargada en el perfil) #}
+        <img src="{{ user.profile.image.url }}" alt="{{ user.profile.garage|default:'Logo del taller' }}"
+             title="{{ user.profile.garage|default:'' }}" class="navbar-garage-logo">
+      {% else %}
+        <img src="{% static 'your_app/img/logoautos.png' %}" alt="AutoCare" style="height: 40px; margin-right: 0.5rem;" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
+        <i class="fas fa-car" style="display: none;"></i>
+        <span class="navbar-brand-text">AutoCare</span>
+      {% endif %}
     </a>
 
     <!-- Mobile toggle button -->
@@ -40,8 +35,13 @@
             </a>
           </li>
 
-          <!-- ===== SOLO visible si está autenticado Y es particular ===== -->
-          {% if user.profile.is_particular %}
+          {% if is_mechanic %}
+            <!-- ===== Mecánicos: Agregar Vehículo (mismo estilo que Home) ===== -->
+            <li class="nav-item">
+              {% include 'includes/_add_vehicle_button.html' with btn_class="nav-link" icon=True %}
+            </li>
+          {% else %}
+            <!-- ===== Particulares (y usuarios sin grupo) ===== -->
             <li class="nav-item">
               <!-- <a class="nav-link" href="{% url 'mechanics' %}"></a> -->
               <a class="nav-link" href="#">
@@ -50,7 +50,17 @@
               </a>
             </li>
           {% endif %}
-          
+
+          {% if user.is_staff %}
+            <!-- ===== Administración (solo staff / superusuario) ===== -->
+            <li class="nav-item">
+              <a class="nav-link" href="{% url 'admin:index' %}">
+                <i class="fas fa-user-shield me-1"></i>
+                Admin
+              </a>
+            </li>
+          {% endif %}
+
         {% else %}
           <!-- Menú para visitantes sin autenticar (GUEST) -->
           <li class="nav-item">
@@ -71,12 +81,6 @@
               ¿Por qué AutoCare?
             </a>
           </li>
-          <!-- <li class="nav-item">
-            <a class="nav-link disabled" href="{% url 'mechanics' %}">
-              <i class="fas fa-wrench me-1"></i>
-                Mecanicos
-            </a>
-          </li> -->
         {% endif %}
       </ul>
 
@@ -89,6 +93,26 @@
                style="font-size: 0.85rem; letter-spacing: 0.5px; height: 38px; min-width: 38px;">
             {{ user.profile.country.code|default:"--" }}
           </div>
+
+          {% if is_mechanic %}
+            <!-- Desplegable de perfil (solo mecánicos) -->
+            <div class="dropdown">
+              <button class="btn btn-profile dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="fas fa-user-circle me-1"></i>
+                <span class="d-none d-md-inline">Perfil</span>
+              </button>
+              <div class="dropdown-menu dropdown-menu-end profile-dropdown shadow">
+                <div class="px-3 pt-2">
+                  <h6 class="mb-2">{{ user.profile.garage|default:user.get_full_name|default:user.username }}</h6>
+                  {% include 'includes/_profile_info.html' %}
+                </div>
+                <div class="dropdown-divider"></div>
+                <div class="px-2 pb-1">
+                  {% include 'includes/_edit_profile_button.html' with btn_class="dropdown-item profile-dropdown-edit" %}
+                </div>
+              </div>
+            </div>
+          {% endif %}
 
           <!-- Logout button -->
           <form method="post" action="{% url 'logout' %}" style="margin: 0;">
@@ -335,6 +359,64 @@
       width: 100%;
       margin-top: 0.5rem;
     }
+  }
+
+    /* ===== Mecánicos: logo del taller ===== */
+  .navbar-garage-logo {
+    height: 48px;
+    width: 48px;
+    object-fit: cover;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.8);
+    background: white;
+  }
+
+  /* ===== Mecánicos: botón y desplegable de perfil ===== */
+  .btn-profile {
+    padding: 0.6rem 1rem;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+    font-weight: 500;
+  }
+
+  .btn-profile:hover,
+  .btn-profile:focus,
+  .btn-profile.show {
+    background: white;
+    color: #495057;
+  }
+
+  .profile-dropdown {
+    min-width: 280px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+  }
+
+  .profile-dropdown p {
+    margin-bottom: 0.4rem;
+    font-size: 0.9rem;
+    color: #374151;
+  }
+
+  .profile-dropdown-edit {
+    text-align: center;
+    font-weight: 700;
+    border-radius: 8px;
+    color: white !important;
+    background: linear-gradient(135deg, var(--primary-green) 0%, var(--dark-green) 100%);
+  }
+
+  .profile-dropdown-edit:hover,
+  .profile-dropdown-edit:focus {
+    color: white !important;
+    background: linear-gradient(135deg, var(--dark-green) 0%, var(--primary-green) 100%);
+  }
+
+  /* Agregar Vehículo como nav-link deshabilitado (no aplica a mecánicos, pero por las dudas) */
+  .nav-link.disabled {
+    opacity: 0.5;
   }
 
   /* VER: para navbar oscuro */
