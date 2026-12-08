@@ -9,8 +9,8 @@
     <a class="navbar-brand d-flex align-items-center" href="{% if user.is_authenticated %}{% url 'profile' %}{% else %}{% url 'home' %}{% endif %}">
       {% if is_mechanic and user.profile.image %}
         {# Mecánicos: logo del taller (imagen cargada en el perfil) #}
-        <img src="{{ user.profile.image.url }}" alt="{{ user.profile.garage|default:'Logo del taller' }}"
-             title="{{ user.profile.garage|default:'' }}" class="navbar-garage-logo">
+        <img src="{{ user.profile.image.url }}" alt="{{ user.profile.garage.name|default:'Logo del taller' }}"
+             title="{{ user.profile.garage.name|default:'' }}" class="navbar-garage-logo">
       {% else %}
         <img src="{% static 'your_app/img/logoautos.png' %}" alt="AutoCare" style="height: 40px; margin-right: 0.5rem;" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
         <i class="fas fa-car" style="display: none;"></i>
@@ -103,7 +103,7 @@
               </button>
               <div class="dropdown-menu dropdown-menu-end profile-dropdown shadow">
                 <div class="px-3 pt-2">
-                  <h6 class="mb-2">{{ user.profile.garage|default:user.get_full_name|default:user.username }}</h6>
+                  <h6 class="mb-2">{{ user.profile.garage.name|default:user.get_full_name|default:user.username }}</h6>
                   {% include 'includes/_profile_info.html' %}
                 </div>
                 <div class="dropdown-divider"></div>

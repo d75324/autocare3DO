@@ -5,6 +5,12 @@ from .utils import validate_name_field, validate_email_username
 from django.core.exceptions import ValidationError
 from django_countries.fields import CountryField
 
+# rol de un mecánico dentro de su taller
+GARAGE_ROLE_CHOICES = [
+    ('manager', 'Responsable'),
+    ('mechanic', 'Mecánico'),
+]
+
 class Profile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile', verbose_name='Usuario')
     email = models.EmailField(max_length=254, unique=True, blank=True, null=True,verbose_name='Correo Electrónico')
@@ -22,7 +28,12 @@ class Profile(models.Model):
     )
     created_at = models.DateField(auto_now_add=True)
     # Campos específicos para Profesionales
-    garage = models.CharField(max_length=255, blank=True, null=True, verbose_name='Nombre del Taller')
+    # nombre del taller tal como se cargaba antes (texto libre). Se usa una sola vez para
+    # crear los talleres nuevos y después se elimina.
+    garage_name = models.CharField(max_length=255, blank=True, null=True, verbose_name='Nombre del Taller (anterior)')
+    # taller al que pertenece (un mecánico está en un solo taller; vacío para particulares)
+    garage = models.ForeignKey('autocare.Garage', on_delete=models.SET_NULL, blank=True, null=True, verbose_name='Taller', related_name='members')
+    garage_role = models.CharField(max_length=20, choices=GARAGE_ROLE_CHOICES, blank=True, default='', verbose_name='Rol en el Taller')
     professional_license = models.CharField(max_length=50, blank=True, null=True)
     website = models.URLField(max_length=200, blank=True, null=True, verbose_name='Sitio Web')
 

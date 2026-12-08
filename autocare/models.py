@@ -72,6 +72,26 @@ SERVICE_TYPE_CHOICES = [
 
 ]
 
+# Taller mecánico. Los mecánicos de un mismo taller comparten sus vehículos y servicios.
+class Garage(models.Model):
+    name = models.CharField(max_length=100, verbose_name='Nombre del Taller')
+    phone = models.CharField(max_length=20, blank=True, verbose_name='Teléfono')
+    address = models.CharField(max_length=255, blank=True, verbose_name='Dirección')
+    city = models.CharField(max_length=100, blank=True, verbose_name='Ciudad')
+    created_at = models.DateField(auto_now_add=True, verbose_name='Fecha de Alta')
+
+    class Meta:
+        verbose_name = 'Taller'
+        verbose_name_plural = 'Talleres'
+        ordering = ['name']
+
+    def __str__(self):
+        # se muestra así en las listas: "Taller Pérez – Montevideo"
+        if self.city:
+            return f"{self.name} – {self.city}"
+        return self.name
+
+
 class Vehicle(models.Model):
 
     def current_year():
@@ -85,6 +105,8 @@ class Vehicle(models.Model):
     color = models.CharField(max_length=50, verbose_name='Color')
     mileage = models.IntegerField(verbose_name='Kilometraje')
     car_mechanic = models.ForeignKey(User, on_delete=models.CASCADE, blank=True, null=True, verbose_name='Mecánico Asignado', related_name='assigned_mechanic')
+    # taller asignado: lo ven todos los mecánicos de ese taller (reemplaza a car_mechanic)
+    garage = models.ForeignKey(Garage, on_delete=models.SET_NULL, blank=True, null=True, verbose_name='Taller Asignado', related_name='vehicles')
     created_at = models.DateField(auto_now_add=True, verbose_name='Fecha Creación')
     
     def __str__(self):
@@ -111,6 +133,10 @@ class Service(models.Model):
     coments = models.TextField(verbose_name='Comentarios', blank=True)
     #coments = models.TextField(verbose_name='Comentarios', blank=True, help_text="Indique cualquier cosa que desee comentar")
     cost = models.IntegerField(verbose_name='Costo del Servicio')
+    # taller que hizo el trabajo (vacío = lo cargó el dueño del auto)
+    garage = models.ForeignKey(Garage, on_delete=models.SET_NULL, blank=True, null=True, verbose_name='Taller', related_name='services')
+    # usuario que cargó el servicio
+    author = models.ForeignKey(User, on_delete=models.SET_NULL, blank=True, null=True, verbose_name='Cargado por', related_name='authored_services')
     created_at = models.DateField(auto_now_add=True, verbose_name='Fecha Servicio')
 
     def __str__(self):
