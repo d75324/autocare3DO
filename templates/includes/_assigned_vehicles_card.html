@@ -1,7 +1,7 @@
 <div class="card border rounded-2 shadow p-3 mb-3">
   <div class="card-body">
     {% if assigned_vehicles %}
-      <h3>Vehículos que te han sido asignados:</h3>
+      <h3>Vehículos asignados a tu taller:</h3>
       <p>Total de vehículos asignados es: <strong>{{ assigned_vehicles|length }}</strong></p>
       <hr>
       {% include 'includes/_assigned_vehicles_table.html' %}

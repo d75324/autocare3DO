@@ -28,9 +28,6 @@ class Profile(models.Model):
     )
     created_at = models.DateField(auto_now_add=True)
     # Campos específicos para Profesionales
-    # nombre del taller tal como se cargaba antes (texto libre). Se usa una sola vez para
-    # crear los talleres nuevos y después se elimina.
-    garage_name = models.CharField(max_length=255, blank=True, null=True, verbose_name='Nombre del Taller (anterior)')
     # taller al que pertenece (un mecánico está en un solo taller; vacío para particulares)
     garage = models.ForeignKey('autocare.Garage', on_delete=models.SET_NULL, blank=True, null=True, verbose_name='Taller', related_name='members')
     garage_role = models.CharField(max_length=20, choices=GARAGE_ROLE_CHOICES, blank=True, default='', verbose_name='Rol en el Taller')

@@ -4,7 +4,8 @@ from django.views.generic import TemplateView, ListView, DetailView
 from .models import Vehicle, Service
 from django.views import View
 from .forms import RegisterForm, ProfileForm, UserForm, VehicleForm, ServiceForm
-from .utils import is_mechanic, get_group_names, can_add_vehicle, MAX_VEHICULOS_PARTICULAR
+from .utils import (is_mechanic, get_group_names, can_add_vehicle, MAX_VEHICULOS_PARTICULAR,
+                    get_user_garage_id, visible_vehicles, visible_services, with_visible_cost)
 from django.contrib.auth.models import Group, User
 from django.contrib import messages
 from django.urls import reverse_lazy
@@ -24,11 +25,17 @@ from django.utils.html import strip_tags
 from django.conf import settings
 
 
-# Vehículos a los que el usuario tiene acceso: los propios y, si es mecánico,
-# los que tiene asignados. Para cualquier otro vehículo las vistas devuelven 404
-# (no 403), así no se revela qué IDs existen.
-def accessible_vehicles(user):
-    return Vehicle.objects.filter(Q(owner=user) | Q(car_mechanic=user)).distinct()
+# Qué vehículos y servicios puede ver cada usuario se decide en utils.py
+# (visible_vehicles / visible_services). Para cualquier otro vehículo las vistas
+# devuelven 404 (no 403), así no se revela qué IDs existen.
+
+
+def garage_vehicles(user):
+    """Vehículos del taller del usuario que no son suyos (la lista "de tu taller")."""
+    garage_id = get_user_garage_id(user)
+    if not garage_id:
+        return Vehicle.objects.none()
+    return with_visible_cost(Vehicle.objects.filter(garage_id=garage_id).exclude(owner=user), user)
 
 
 # pagina de antes de loguearse
@@ -116,13 +123,13 @@ class ProfileView(LoginRequiredMixin, TemplateView):
         # se pasa explícitamente para que la página no dependa del context processor
         context['is_mechanic'] = mechanic
 
-        owned_vehicles = Vehicle.objects.filter(owner=user)
+        owned_vehicles = with_visible_cost(Vehicle.objects.filter(owner=user), user)
         context['object_list'] = owned_vehicles
         context['cantidad_vehiculos'] = owned_vehicles.count()
 
-        # vehículos asignados: solo tienen sentido para mecánicos
+        # vehículos asignados al taller: solo tienen sentido para mecánicos
         if mechanic:
-            context['assigned_vehicles'] = Vehicle.objects.filter(car_mechanic=user)
+            context['assigned_vehicles'] = garage_vehicles(user)
         else:
             context['assigned_vehicles'] = Vehicle.objects.none()
 
@@ -157,19 +164,19 @@ class VehicleListView(LoginRequiredMixin, ListView):
     context_object_name = 'vehicles'
 
     def get_queryset(self):
-        return Vehicle.objects.filter(owner=self.request.user)
+        return with_visible_cost(Vehicle.objects.filter(owner=self.request.user), self.request.user)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
         user_vehicles = self.object_list
-        context.setdefault('form', VehicleForm())
+        context.setdefault('form', VehicleForm(user=user))
         context['object_list'] = user_vehicles
         context['cantidad_vehiculos'] = user_vehicles.count()
 
-        # vehículos asignados al mecánico
+        # vehículos asignados al taller del mecánico
         if is_mechanic(user):
-            context['assigned_vehicles'] = Vehicle.objects.filter(car_mechanic=user)
+            context['assigned_vehicles'] = garage_vehicles(user)
         else:
             context['assigned_vehicles'] = Vehicle.objects.none()
         return context
@@ -184,10 +191,13 @@ class VehicleListView(LoginRequiredMixin, ListView):
             )
             return redirect('profile')
 
-        form = VehicleForm(request.POST)
+        form = VehicleForm(request.POST, user=request.user)
         if form.is_valid():
             vehicle = form.save(commit=False)
             vehicle.owner = request.user
+            # el auto que carga un mecánico queda en su taller
+            if is_mechanic(request.user):
+                vehicle.garage_id = get_user_garage_id(request.user)
             vehicle.save()
             return redirect('profile')
 
@@ -202,13 +212,18 @@ class VehicleDetailView(LoginRequiredMixin, DetailView):
     template_name = 'vehicle_detail.html'
 
     def get_queryset(self):
-        # dueño o mecánico asignado
-        return accessible_vehicles(self.request.user)
+        # dueño o mecánicos del taller asignado
+        return visible_vehicles(self.request.user)
 
-    def get_context_data(self, **kwargs): 
-        context = super().get_context_data(**kwargs) 
-        vehicle = self.object
-        context['total_cost'] = vehicle.total_service_cost() 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        # solo los servicios que este usuario puede ver (un taller no ve los de otro)
+        services = (visible_services(self.request.user)
+                    .filter(vehicle=self.object)
+                    .select_related('author')
+                    .order_by('-date', '-id'))
+        context['services'] = services
+        context['total_cost'] = sum(service.cost for service in services)
         return context
 
 
@@ -224,7 +239,7 @@ class AddServiceView(LoginRequiredMixin, TemplateView):
 
     def get(self, request, pk, *args, **kwargs):
         context = self.get_context_data()
-        vehicle = get_object_or_404(accessible_vehicles(request.user), pk=pk)
+        vehicle = get_object_or_404(visible_vehicles(request.user), pk=pk)
         last_service = Service.objects.filter(vehicle=vehicle).order_by('-date').first() # ultimo kilometraje
         initial_kilometers = last_service.kilometers if last_service else vehicle.mileage
 
@@ -235,11 +250,13 @@ class AddServiceView(LoginRequiredMixin, TemplateView):
         return self.render_to_response(context)
 
     def post(self, request, pk, *args, **kwargs):
-        vehicle = get_object_or_404(accessible_vehicles(request.user), pk=pk)
+        vehicle = get_object_or_404(visible_vehicles(request.user), pk=pk)
         form = ServiceForm(request.POST, user=request.user)  # Paso el usuario al formulario
         if form.is_valid():
             service = form.save(commit=False)
-            service.owner = request.user
+            # quién lo cargó y qué taller lo hizo (vacío si lo carga un particular)
+            service.author = request.user
+            service.garage_id = get_user_garage_id(request.user) if is_mechanic(request.user) else None
             service.save()
             # actualizo el kilometraje del vehículo al que realmente se le cargó el servicio
             vehicle = service.vehicle
@@ -261,7 +278,7 @@ class ServicesView(LoginRequiredMixin, ListView):
         if self.request.user.is_anonymous:
             return Service.objects.none()
         else:
-            return Service.objects.filter(vehicle__owner=self.request.user)
+            return visible_services(self.request.user).select_related('vehicle')
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -299,9 +316,9 @@ class CustomLoginView(LoginView):
 class DownloadCSVView(LoginRequiredMixin, View):
     def get(self, request, *args, **kwargs):
         # obtenemos el ID del vehículo desde el argumento de la URL;
-        # solo el dueño o el mecánico asignado pueden descargarlo
+        # solo el dueño o los mecánicos del taller asignado pueden descargarlo
         vehicle_id = self.kwargs['vehicle_id']
-        vehicle = get_object_or_404(accessible_vehicles(request.user), id=vehicle_id)
+        vehicle = get_object_or_404(visible_vehicles(request.user), id=vehicle_id)
 
         # creamos respuesta HTTP con el tipo de contenido CSV
         response = HttpResponse(content_type='text/csv')
@@ -312,7 +329,8 @@ class DownloadCSVView(LoginRequiredMixin, View):
         writer.writerow(['Patente', 'Fecha Servicio', 'Kilometraje', 'Costo del Servicio', 'Tipo de Servicio', 'Comentarios'])
 
         # agregamos los datos de cada servicio
-        services = Service.objects.filter(vehicle=vehicle)
+        # el dueño descarga todo el historial; el mecánico, solo lo que hizo su taller
+        services = visible_services(request.user).filter(vehicle=vehicle).order_by('date', 'id')
         for service in services:
             writer.writerow([
                 vehicle.plate,

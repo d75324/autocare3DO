@@ -16,9 +16,9 @@
                 <th scope="row"> {{ forloop.counter }} </th>
                 <td> {{ car.plate }} </td>
                 <td> {{ car.brand }} / {{ car.year }} </td>
-                <td> ${{ car.total_service_cost }} </td>
+                <td> ${{ car.visible_cost }} </td>
                 <td> {{ car.mileage }} </td>
-                <td>{% if car.car_mechanic %} A {% else %} U {% endif %}</td>
+                <td{% if car.garage %} title="{{ car.garage.name }}"{% endif %}>{% if car.garage %} A {% else %} U {% endif %}</td>
                 <td scope="col">
                     <div class="col-xl-4 themed-grid-col">
                         <a href="{% url 'vehicle_detail' car.id %}" class="badge text-bg-success text-decoration-none">

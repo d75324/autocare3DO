@@ -15,13 +15,14 @@ class VehicleBE(admin.ModelAdmin):
         'year',
         'mileage',
         'color',
-        'car_mechanic',
+        'garage',
     )
     search_fields = (
 		'created_at',
 		'plate',
-		'car_mechanic',
+		'garage__name',
     )
+    list_filter = ('garage',)
 
 admin.site.register(Vehicle, VehicleBE)
 
@@ -33,6 +34,8 @@ class ServiceBE(admin.ModelAdmin):
         'service_type',
         'coments',
         'cost',
+        'garage',
+        'author',
     )
 	search_fields = (
 		'vehicle',

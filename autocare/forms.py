@@ -1,7 +1,8 @@
 from django.db.models import Q
 from django import forms
 from django.contrib.auth.models import User, Group
-from .models import Vehicle, Service
+from .models import Vehicle, Service, Garage
+from .utils import is_mechanic, visible_vehicles
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from accounts.models import Profile
 from django.core.exceptions import ValidationError
@@ -153,16 +154,6 @@ class RegisterForm(UserCreationForm):
         return user
 
 
-class VehicleForm(forms.ModelForm):
-    class Meta:
-        model = Vehicle
-        fields = '__all__'
-
-    def __init__(self, *args, **kwargs):
-        super(VehicleForm, self).__init__(*args, **kwargs)
-        self.fields['car_mechanic'].queryset = User.objects.filter(groups__name='Mecanicos')
-
-
 # Formulario para editar la información de los usuarios. Como estoy usando
 # dos tablas, una parte va a impactar en User y otra parte en Profile
 class UserForm(forms.ModelForm):
@@ -181,17 +172,20 @@ class ProfileForm(forms.ModelForm):
 class VehicleForm(forms.ModelForm):
     class Meta:
         model = Vehicle
-        fields = ['plate', 'brand', 'moddel', 'year', 'color', 'mileage', 'car_mechanic']
-    
+        fields = ['plate', 'brand', 'moddel', 'year', 'color', 'mileage', 'garage']
+
     def __init__(self, *args, **kwargs):
+        # user: quien carga el auto (en el admin no se pasa y se ven todos los talleres)
+        user = kwargs.pop('user', None)
         super(VehicleForm, self).__init__(*args, **kwargs)
-        try:
-            mecanicos_group = Group.objects.get(name='Mecanicos')
-            mecanicos = User.objects.filter(groups=mecanicos_group)
-            self.fields['car_mechanic'].queryset = mecanicos
-            self.fields['car_mechanic'].label_from_instance = lambda obj: f"{obj.first_name} {obj.last_name} # {obj.email}"
-        except Group.DoesNotExist:
-            self.fields['car_mechanic'].queryset = User.objects.none()
+        if user is not None and is_mechanic(user):
+            # el auto que carga un mecánico queda en su propio taller (lo asigna la vista)
+            del self.fields['garage']
+        else:
+            # el particular elige un taller de la lista ("Taller Pérez – Montevideo")
+            self.fields['garage'].queryset = Garage.objects.all()
+            self.fields['garage'].label = 'Taller'
+            self.fields['garage'].empty_label = 'Sin taller asignado'
 
 
 # formulario para agregar vehiculos. Aca necesito que por default la placa sea la del vehiculo en el cual doy click...
@@ -204,8 +198,8 @@ class ServiceForm(forms.ModelForm):
         user = kwargs.pop('user', None)
         super(ServiceForm, self).__init__(*args, **kwargs)
         if user:
-            # vehículos propios y, si es mecánico, los asignados
-            self.fields['vehicle'].queryset = Vehicle.objects.filter(Q(owner=user) | Q(car_mechanic=user)).distinct()
+            # vehículos propios y los asignados a su taller
+            self.fields['vehicle'].queryset = visible_vehicles(user)
             # Inicializa el campo 'coments' con el nombre del usuario
             self.fields['coments'].initial = f"Autor: {user.get_full_name()}"
         else:

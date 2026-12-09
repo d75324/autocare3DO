@@ -5,7 +5,7 @@
 <div class="container my-4">
     <h2 class="text-center">Agregar Vehiculos</h2><br>
     <h4 class="text-center">Ingrese la información del nuevo vehículo</h4>
-    <p><i>El campo de Matrícula/patente es obligatorio. Podrá elegir el mecánico de su preferencia al final si lo desea. Haga click en este link para invitar a su mecánico de confianza a registrarse</i></p><br>
+    <p><i>El campo de Matrícula/patente es obligatorio. Podrá elegir el taller de su preferencia al final si lo desea. Haga click en este link para invitar a su mecánico de confianza a registrarse</i></p><br>
 
     <div class="container my-3">
         <div class="row">
@@ -38,9 +38,11 @@
                                             <div class="col-md-4">
                                                 {{ form.mileage|as_crispy_field }}
                                             </div>
+                                            {% if form.garage %}
                                             <div class="col-md-4">
-                                                {{ form.car_mechanic|as_crispy_field }}
+                                                {{ form.garage|as_crispy_field }}
                                             </div>
+                                            {% endif %}
                                         </div>
                                         <div class="row mt-3 justify-content-center">
                                             <div class="col-md-4 text-center">

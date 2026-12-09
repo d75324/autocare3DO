@@ -27,7 +27,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                            {% for service in vehicle.service_set.all %}
+                            {% for service in services %}
                                 <tr>
                                     <td>{{ vehicle.plate }}</td>
                                     <td>{{ service.date }}</td>
@@ -36,11 +36,14 @@
                                     <td>{{ service.service_type }}</td>
                                 </tr>
                                 <tr>
-                                    <td colspan="5">{{ service.coments }}</td>
+                                    <td colspan="5">
+                                        {% if service.author %}<small class="text-muted">Cargado por: {{ service.author.get_full_name|default:service.author.username }}</small><br>{% endif %}
+                                        {{ service.coments }}
+                                    </td>
                                 </tr>
                                 {% empty %}
                                 <tr>
-                                    No hay servicios registrados
+                                    <td colspan="5">No hay servicios registrados</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
