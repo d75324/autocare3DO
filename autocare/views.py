@@ -278,7 +278,7 @@ class ServicesView(LoginRequiredMixin, ListView):
         if self.request.user.is_anonymous:
             return Service.objects.none()
         else:
-            return visible_services(self.request.user).select_related('vehicle')
+            return visible_services(self.request.user).select_related('vehicle', 'author')
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

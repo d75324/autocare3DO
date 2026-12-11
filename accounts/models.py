@@ -99,28 +99,26 @@ class Profile(models.Model):
         # Ejecuta el método clean() definido mas arriba
         self.full_clean()
         
-        # Guardamos primero los cambios del usuario (por si utils.py modificó la capitalización)
-        if self.user:
-            # Desconectamos temporalmente la señal save_user_profile para evitar bucles infinitos
-            post_save.disconnect(save_user_profile, sender=User)
-            self.user.save()
-            post_save.connect(save_user_profile, sender=User)
+        # Guardamos los cambios que clean() pudo hacer en el usuario (capitalización del
+        # nombre, email en minúsculas). Se usa update() y no user.save() para no disparar
+        # las señales de User: así no hay bucles ni guardados de más.
+        if self.user and self.user.pk:
+            User.objects.filter(pk=self.user.pk).update(
+                username=self.user.username,
+                first_name=self.user.first_name,
+                last_name=self.user.last_name,
+            )
 
         super().save(*args, **kwargs)
 
 def create_user_profile(sender, instance, created, **kwargs):
-    if created:
+    """Crea el perfil del usuario si todavía no tiene uno. Nunca vuelve a guardar un
+    perfil existente: los datos del perfil se guardan solo desde la pantalla de Perfil
+    o el admin (antes se re-guardaba en cada login y podía pisar datos, como el taller)."""
+    if created or not Profile.objects.filter(user=instance).exists():
+        # usuarios creados antes de que existieran los perfiles (p. ej. un superusuario
+        # viejo) reciben su perfil la próxima vez que se guardan (por ejemplo, al iniciar sesión)
         Profile.objects.create(user=instance)
-    
-def save_user_profile(sender, instance, **kwargs):
-    # usuarios creados antes de que existieran los perfiles (p. ej. un superusuario viejo)
-    # no tienen Profile: se crea en vez de fallar (si no, ni siquiera pueden iniciar sesión,
-    # porque el login guarda last_login y dispara esta señal)
-    profile = getattr(instance, 'profile', None)
-    if profile is None:
-        Profile.objects.create(user=instance)
-    else:
-        profile.save()
 
 # -- SIGNALS -- # 
 # automatiza la relación entre los usuarios (User) y sus perfiles (Profile): Cuando pasa algo importante en un modelo, Django "grita" un aviso a todo el proyecto, y si hay funciones escuchando ese grito, se ejecutan automáticamente.
@@ -129,8 +127,7 @@ def save_user_profile(sender, instance, **kwargs):
 # esta señal se activa cuando un cliente se registra en la app y se guarda en la tabla User. La función create_user_profile chequea si se trata de un nuevo usuario; si la respuesta es sí (created=True), el sistema crea automáticamente una fila en la tabla Profile enlazada a ese nuevo usuario.
 post_save.connect(create_user_profile, sender=User)
 
-# cada vez que un usuario se guarde (post_save), si la orden vino del modelo User, ejecuta inmediatamente la función save_user_profile.
-# sincronización y actualización.
-# esta signal no solo corre cuando el usuario es nuevo, sino cada vez que el usuario se modifica en el futuro (por ejemplo, cuando cambia su contraseña, cuando actualiza su email, cuando Django actualiza su last_login al iniciar sesión). La función save_user_profile toma el perfil de ese usuario y le hace un .save().
-post_save.connect(save_user_profile, sender=User)
+# (Antes había una segunda señal, save_user_profile, que volvía a guardar el perfil cada
+# vez que se guardaba el usuario —incluso al iniciar sesión—. Se eliminó porque podía
+# pisar datos del perfil y hacer fallar el login si algún dato del perfil no validaba.)
 

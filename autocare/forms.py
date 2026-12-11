@@ -61,12 +61,12 @@ class RegisterForm(UserCreationForm):
     def clean_first_name(self): # valido first_name
         """Valida el Nombre (first_name)"""
         first_name = self.cleaned_data.get('first_name') 
-        return self._validate_name_field(first_name, "Nombre") # _gion bajo para metodos que se usan localmente dentro de la función
+        return validate_name_field(first_name, "Nombre")  # ver accounts/utils.py
     
     def clean_last_name(self): # valido last_name
         """Valida el Apellido (last_name)"""
         last_name = self.cleaned_data.get('last_name') 
-        return self._validate_name_field(last_name, "Apellido") 
+        return validate_name_field(last_name, "Apellido")
 
     ## -- FIN validación de caracteres en formulario de registro -- ##
 
@@ -200,8 +200,7 @@ class ServiceForm(forms.ModelForm):
         if user:
             # vehículos propios y los asignados a su taller
             self.fields['vehicle'].queryset = visible_vehicles(user)
-            # Inicializa el campo 'coments' con el nombre del usuario
-            self.fields['coments'].initial = f"Autor: {user.get_full_name()}"
+            # (quién carga el servicio se guarda en Service.author y se ve como "Cargado por")
         else:
             self.fields['vehicle'].queryset = Vehicle.objects.none()
         self.fields['vehicle'].required = True

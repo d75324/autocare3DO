@@ -12,6 +12,7 @@
                 <th scope="col">Kilometraje</th>
                 <th scope="col">Fecha</th>
                 <th scope="col">Comentarios</th>
+                <th scope="col">Cargado por</th>
                 <th scope="col">Costo</th>
             </tr>
         </thead>
@@ -23,6 +24,7 @@
                     <td>{{ service_for.kilometers }}</td>
                     <td>{{ service_for.date }}</td>
                     <td>{{ service_for.coments }}</td>
+                    <td>{{ service_for.author.get_full_name|default:service_for.author.username|default:"—" }}</td>
                     <td>{{ service_for.cost }}</td>
                 </tr>
             {% endfor %}

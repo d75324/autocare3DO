@@ -1,18 +1,6 @@
-# cuando recibe el registro de un usuario, va a asignarlo a un grupo automáticamente
-
-from django.contrib.auth.models import Group
-from django.dispatch import receiver
-from django.db.models.signals import post_save
-from .models import Profile
-
-# el decorador receiver va a decorar funciones que se dedican a cumplir tareas específicas
-
-@receiver(post_save, sender=Profile)
-def add_user_to_personal_group(sender, instance, created, **kwargs):
-    if created:
-        try:
-            group1 = Group.objects.get(name='Particulares')
-        except Group.DoesNotExist:
-            group1 = Group.objects.create(name='Particulares')
-            group2 = Group.objects.create(name='Mecanicos')
-        instance.user.groups.add(group1)
+# El grupo del usuario (Particulares o Mecanicos) se asigna en el registro, según lo que
+# elige la persona (ver RegisterForm en autocare/forms.py).
+#
+# Antes, una señal acá agregaba SIEMPRE el grupo Particulares al crear el perfil, así que
+# los mecánicos quedaban en los dos grupos. Se eliminó; los grupos los crea la migración
+# accounts 0006_fix_user_groups.
