@@ -1,8 +1,13 @@
 from django.urls import path
-from .views import CustomPasswordResetView
+from .views import CustomPasswordResetView, ChangePasswordView
 from django.contrib.auth import views as auth_views
 
 urlpatterns = [
+    path(
+        'cambiar-clave/',
+        ChangePasswordView.as_view(),
+        name='change_password'
+    ),
     path(
         'password_reset/',
         CustomPasswordResetView.as_view(),

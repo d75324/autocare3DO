@@ -3,9 +3,14 @@ from django.contrib.auth import authenticate, login, get_user_model
 from django.views.generic import TemplateView, ListView, DetailView
 from .models import Vehicle, Service
 from django.views import View
-from .forms import RegisterForm, ProfileForm, UserForm, VehicleForm, ServiceForm
+from .forms import RegisterForm, ProfileForm, UserForm, VehicleForm, ServiceForm, AddMechanicForm
 from .utils import (is_mechanic, get_group_names, can_add_vehicle, MAX_VEHICULOS_PARTICULAR,
-                    get_user_garage_id, visible_vehicles, visible_services, with_visible_cost)
+                    get_user_garage_id, visible_vehicles, visible_services, with_visible_cost,
+                    is_garage_manager)
+from .models import Garage
+from accounts.models import Profile
+from django.db import transaction
+from django.http import Http404
 from django.contrib.auth.models import Group, User
 from django.contrib import messages
 from django.urls import reverse_lazy
@@ -101,6 +106,10 @@ class RegisterView(View):
         user_creation_form = RegisterForm(data=request.POST)
         if user_creation_form.is_valid():
             user = user_creation_form.save()
+            if user_creation_form.is_garage:
+                messages.info(request, 'Tu taller quedó registrado y está pendiente de aprobación. '
+                                       'Mientras tanto podés usar AutoCare y cargar tus vehículos. '
+                                       'Cuando esté aprobado, tus clientes van a poder elegirlo.')
             user = authenticate(username=user.email, password=request.POST['password1'])
             if user is not None:
                 login(request, user)
@@ -361,3 +370,65 @@ class MechanicsView(TemplateView):
         context['total_mechanics'] = mecanicos_list.count()
         
         return context
+
+
+# --- Mi taller (solo para el Responsable del taller) ------------------------------
+class GarageManagerMixin(LoginRequiredMixin):
+    """Solo el Responsable de un taller puede entrar. A cualquier otro usuario se le
+    responde 404 (no se revela que la página existe)."""
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and not is_garage_manager(request.user):
+            raise Http404
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_garage(self):
+        return self.request.user.profile.garage
+
+
+class MyGarageView(GarageManagerMixin, View):
+    template_name = 'my_garage.html'
+
+    def render_page(self, request, form):
+        garage = self.get_garage()
+        members = (User.objects.filter(profile__garage=garage)
+                   .select_related('profile')
+                   .order_by('profile__garage_role', 'first_name', 'last_name'))
+        return render(request, self.template_name, {
+            'garage': garage,
+            'members': members,
+            'form': form,
+        })
+
+    def get(self, request):
+        return self.render_page(request, AddMechanicForm(garage=self.get_garage()))
+
+    def post(self, request):
+        form = AddMechanicForm(request.POST, garage=self.get_garage())
+        if form.is_valid():
+            mechanic = form.save()
+            messages.success(request, f'Listo: {mechanic.get_full_name()} ya es parte de tu taller. '
+                                      f'Pasale su email y la contraseña provisoria; '
+                                      f'la primera vez que entre le vamos a pedir que la cambie.')
+            return redirect('my_garage')
+        return self.render_page(request, form)
+
+
+class RemoveMechanicView(GarageManagerMixin, View):
+    """Quita a un mecánico del taller: deja de ver los autos y servicios del taller.
+    Los autos del taller que figuran a su nombre (los que cargó él) pasan al Responsable,
+    para que no se lleve el acceso a esos clientes."""
+
+    def post(self, request, user_id):
+        garage = self.get_garage()
+        # solo mecánicos de MI taller; el Responsable no se puede quitar a sí mismo
+        profile = get_object_or_404(Profile, user_id=user_id, garage=garage, garage_role='mechanic')
+        mechanic = profile.user
+        with transaction.atomic():
+            moved = Vehicle.objects.filter(owner=mechanic, garage=garage).update(owner=request.user)
+            Profile.objects.filter(pk=profile.pk).update(garage=None, garage_role='')
+        text = f'{mechanic.get_full_name() or mechanic.username} ya no forma parte de tu taller.'
+        if moved:
+            text += f' Los {moved} vehículo(s) del taller que había cargado quedaron a tu nombre.'
+        messages.success(request, text)
+        return redirect('my_garage')

@@ -2,6 +2,7 @@ from django.contrib.auth.models import Group, User
 from django.test import TestCase
 from django.urls import reverse
 
+from accounts.models import Profile
 from .models import Garage, Service, Vehicle
 
 
@@ -121,8 +122,8 @@ class GarageSeparationTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.garage = Garage.objects.create(name='Taller Uno', city='Montevideo')
-        cls.other_garage = Garage.objects.create(name='Taller Dos', city='Salto')
+        cls.garage = Garage.objects.create(name='Taller Uno', city='Montevideo', is_approved=True)
+        cls.other_garage = Garage.objects.create(name='Taller Dos', city='Salto', is_approved=True)
 
         cls.owner = User.objects.create_user('dueno@example.com', password='pass12345')
         cls.mechanic = make_mechanic('mecanico@example.com', cls.garage)
@@ -260,6 +261,13 @@ class GarageSeparationTests(TestCase):
         self.client.post(reverse('vehicle_list'), self.vehicle_data(garage=self.other_garage.pk))
         self.assertEqual(Vehicle.objects.get(plate='NEW001').garage, self.other_garage)
 
+    def test_unapproved_garage_is_not_offered(self):
+        pending = Garage.objects.create(name='Taller Nuevo', city='Rivera')
+        self.client.force_login(self.owner)
+        self.assertNotContains(self.client.get(reverse('vehicle_list')), 'Taller Nuevo')
+        response = self.client.post(reverse('vehicle_list'), self.vehicle_data(garage=pending.pk))
+        self.assertFalse(Vehicle.objects.filter(plate='NEW001').exists())
+
     def test_owner_can_add_vehicle_without_garage(self):
         self.client.force_login(self.owner)
         self.client.post(reverse('vehicle_list'), self.vehicle_data())
@@ -276,3 +284,116 @@ class GarageSeparationTests(TestCase):
         self.car.refresh_from_db()
         self.assertIsNone(self.car.garage)
         self.assertEqual(Service.objects.filter(vehicle=self.car).count(), 3)
+
+
+class MyGarageTests(TestCase):
+    """Pantalla "Mi taller": solo el Responsable; agrega mecánicos con contraseña provisoria
+    y los quita del taller."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.garage = Garage.objects.create(name='Taller Uno', city='Montevideo', is_approved=True)
+        cls.other_garage = Garage.objects.create(name='Taller Dos', city='Salto', is_approved=True)
+        cls.manager = make_mechanic('responsable@example.com', cls.garage, role='manager')
+        cls.mechanic = make_mechanic('mecanico@example.com', cls.garage, role='mechanic')
+        cls.other_manager = make_mechanic('otro@example.com', cls.other_garage, role='manager')
+        cls.other_mechanic = make_mechanic('otromec@example.com', cls.other_garage, role='mechanic')
+        cls.particular = User.objects.create_user('dueno@example.com', password='pass12345')
+
+    def new_mechanic_data(self, **extra):
+        data = {'first_name': 'Juan', 'last_name': 'Pérez', 'email': 'juan@example.com',
+                'password1': 'Provisoria-123', 'password2': 'Provisoria-123'}
+        data.update(extra)
+        return data
+
+    # --- quién puede entrar ---------------------------------------------------------
+    def test_only_manager_can_open_my_garage(self):
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse('my_garage'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Mecánico Mecanico')  # lista los mecánicos del taller
+        self.assertNotContains(response, 'otromec@example.com')  # no los de otro taller
+        for user in (self.mechanic, self.particular):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(reverse('my_garage')).status_code, 404, user.username)
+
+    def test_anonymous_is_sent_to_login(self):
+        response = self.client.get(reverse('my_garage'))
+        self.assertTrue(response['Location'].startswith(reverse('login')))
+
+    def test_navbar_shows_my_garage_only_to_manager(self):
+        url = reverse('my_garage')
+        self.client.force_login(self.manager)
+        self.assertContains(self.client.get(reverse('profile')), url)
+        self.client.force_login(self.mechanic)
+        self.assertNotContains(self.client.get(reverse('profile')), url)
+
+    # --- agregar mecánico -----------------------------------------------------------
+    def test_manager_adds_mechanic_with_temporary_password(self):
+        self.client.force_login(self.manager)
+        response = self.client.post(reverse('my_garage'), self.new_mechanic_data())
+        self.assertRedirects(response, reverse('my_garage'))
+        new = User.objects.get(username='juan@example.com')
+        self.assertEqual(set(new.groups.values_list('name', flat=True)), {'Mecanicos'})
+        self.assertEqual(new.profile.garage, self.garage)
+        self.assertEqual(new.profile.garage_role, 'mechanic')
+        self.assertTrue(new.profile.must_change_password)
+        # el nuevo mecánico entra con la provisoria y se le pide cambiarla
+        self.client.logout()
+        self.assertTrue(self.client.login(username='juan@example.com', password='Provisoria-123'))
+        self.assertRedirects(self.client.get(reverse('profile')), reverse('change_password'),
+                             fetch_redirect_response=False)
+
+    def test_existing_email_is_rejected(self):
+        self.client.force_login(self.manager)
+        response = self.client.post(reverse('my_garage'), self.new_mechanic_data(email='dueno@example.com'))
+        self.assertContains(response, 'Ese email ya tiene una cuenta')
+        self.particular.profile.refresh_from_db()
+        self.assertIsNone(self.particular.profile.garage)
+
+    def test_passwords_must_match_and_be_valid(self):
+        self.client.force_login(self.manager)
+        response = self.client.post(reverse('my_garage'), self.new_mechanic_data(password2='otra-cosa-789'))
+        self.assertContains(response, 'Las contraseñas no coinciden.')
+        response = self.client.post(reverse('my_garage'), self.new_mechanic_data(password1='123', password2='123'))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.filter(username='juan@example.com').exists())
+
+    # --- quitar del taller ----------------------------------------------------------
+    def test_manager_removes_mechanic(self):
+        client_car = Vehicle.objects.create(owner=self.mechanic, plate='cli001', brand='Fiat', moddel='Uno',
+                                            color='Rojo', mileage=10, garage=self.garage)
+        own_car = Vehicle.objects.create(owner=self.mechanic, plate='pro001', brand='Fiat', moddel='Uno',
+                                         color='Azul', mileage=10)
+        self.client.force_login(self.manager)
+        response = self.client.post(reverse('remove_mechanic', args=[self.mechanic.pk]))
+        self.assertRedirects(response, reverse('my_garage'))
+
+        profile = Profile.objects.get(user=self.mechanic)
+        self.assertIsNone(profile.garage)
+        self.assertEqual(profile.garage_role, '')
+        # el auto del taller que había cargado pasa al Responsable; su auto personal sigue siendo suyo
+        client_car.refresh_from_db()
+        own_car.refresh_from_db()
+        self.assertEqual(client_car.owner, self.manager)
+        self.assertEqual(own_car.owner, self.mechanic)
+        # y ya no puede ver el auto del taller
+        self.client.force_login(self.mechanic)
+        self.assertEqual(self.client.get(reverse('vehicle_detail', args=[client_car.pk])).status_code, 404)
+
+    def test_cannot_remove_mechanic_of_other_garage_or_manager(self):
+        self.client.force_login(self.manager)
+        for user in (self.other_mechanic, self.manager, self.other_manager):
+            response = self.client.post(reverse('remove_mechanic', args=[user.pk]))
+            self.assertEqual(response.status_code, 404, user.username)
+        self.assertEqual(Profile.objects.get(user=self.other_mechanic).garage, self.other_garage)
+
+    def test_mechanic_cannot_remove_anyone(self):
+        self.client.force_login(self.mechanic)
+        self.assertEqual(self.client.post(reverse('remove_mechanic', args=[self.mechanic.pk])).status_code, 404)
+
+    def test_remove_requires_post(self):
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse('remove_mechanic', args=[self.mechanic.pk]))
+        self.assertEqual(response.status_code, 405)
+        self.assertEqual(Profile.objects.get(user=self.mechanic).garage, self.garage)

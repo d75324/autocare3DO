@@ -79,6 +79,9 @@ class Garage(models.Model):
     address = models.CharField(max_length=255, blank=True, verbose_name='Dirección')
     city = models.CharField(max_length=100, blank=True, verbose_name='Ciudad')
     created_at = models.DateField(auto_now_add=True, verbose_name='Fecha de Alta')
+    # un taller nuevo no aparece en la lista que ven los particulares hasta que se aprueba
+    # desde el admin (evita que alguien se haga pasar por otro taller)
+    is_approved = models.BooleanField(default=False, verbose_name='Aprobado')
 
     class Meta:
         verbose_name = 'Taller'

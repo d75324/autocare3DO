@@ -53,7 +53,11 @@ class GarageBE(admin.ModelAdmin):
         'phone',
         'created_at',
         'member_count',
+        'is_approved',
     )
+    # la casilla "Aprobado" se puede tildar directamente desde la lista
+    list_editable = ('is_approved',)
+    list_filter = ('is_approved',)
     search_fields = (
         'name',
         'city',

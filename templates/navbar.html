@@ -40,6 +40,15 @@
             <li class="nav-item">
               {% include 'includes/_add_vehicle_button.html' with btn_class="nav-link" icon=True %}
             </li>
+            {% if is_garage_manager %}
+              <!-- ===== Solo el Responsable del taller ===== -->
+              <li class="nav-item">
+                <a class="nav-link" href="{% url 'my_garage' %}">
+                  <i class="fas fa-users-cog me-1"></i>
+                  Mi taller
+                </a>
+              </li>
+            {% endif %}
           {% else %}
             <!-- ===== Particulares (y usuarios sin grupo) ===== -->
             <li class="nav-item">
@@ -109,6 +118,9 @@
                 <div class="dropdown-divider"></div>
                 <div class="px-2 pb-1">
                   {% include 'includes/_edit_profile_button.html' with btn_class="dropdown-item profile-dropdown-edit" %}
+                  <a class="dropdown-item" href="{% url 'change_password' %}">
+                    <i class="fas fa-key me-1"></i> Cambiar contraseña
+                  </a>
                 </div>
               </div>
             </div>

@@ -31,6 +31,9 @@ class Profile(models.Model):
     # taller al que pertenece (un mecánico está en un solo taller; vacío para particulares)
     garage = models.ForeignKey('autocare.Garage', on_delete=models.SET_NULL, blank=True, null=True, verbose_name='Taller', related_name='members')
     garage_role = models.CharField(max_length=20, choices=GARAGE_ROLE_CHOICES, blank=True, default='', verbose_name='Rol en el Taller')
+    # se marca cuando el Responsable crea la cuenta con una contraseña provisoria:
+    # en el primer acceso se le pide cambiarla (ver accounts/middleware.py)
+    must_change_password = models.BooleanField(default=False, verbose_name='Debe cambiar la contraseña')
     professional_license = models.CharField(max_length=50, blank=True, null=True)
     website = models.URLField(max_length=200, blank=True, null=True, verbose_name='Sitio Web')
 

@@ -302,7 +302,7 @@
                     <div class="user-type-info mb-4">
                         <p style="margin: 0; color: #374151; font-weight: 500;">
                             <i class="fas fa-info-circle" style="color: #10B981; margin-right: 8px;"></i>
-                            Complete la información solicitada. Seleccione al final si va a realizar un uso <strong>Particular</strong> o <strong>Profesional</strong> de la plataforma.
+                            Completá tus datos y elegí si vas a usar AutoCare como <strong>Particular</strong> o si tenés un <strong>Taller</strong>.
                         </p>
                     </div>
 
@@ -448,30 +448,27 @@
 
                     <!-- User Type and Country Row -->
                     <div class="row">
-                        <!-- User Type Selection -->
+                        <!-- Account Type Selection -->
                         <div class="col-md-6">
                             <div class="form-floating-modern">
                                 <select 
-                                    id="{{ form.group.id_for_label }}"
-                                    name="{{ form.group.name }}"
+                                    id="{{ form.account_type.id_for_label }}"
+                                    name="{{ form.account_type.name }}"
                                     required
-                                    class="{% if form.group.errors %}border-danger{% endif %}"
+                                    class="{% if form.account_type.errors %}border-danger{% endif %}"
                                 >
-                                    <option value="">Seleccione el tipo de uso</option>
-                                    {% for value, label in form.group.field.choices %}
-                                        {% if value %}
-                                            <option value="{{ value }}" {% if form.group.value == value %}selected{% endif %}>
-                                                {{ label }}
-                                            </option>
-                                        {% endif %}
+                                    {% for value, label in form.account_type.field.choices %}
+                                        <option value="{{ value }}" {% if form.account_type.value == value %}selected{% endif %}>
+                                            {{ label }}
+                                        </option>
                                     {% endfor %}
                                 </select>
-                                <label for="{{ form.group.id_for_label }}">Tipo de Usuario</label>
+                                <label for="{{ form.account_type.id_for_label }}">Tipo de cuenta</label>
                                 <i class="fas fa-users form-icon"></i>
-                                {% if form.group.errors %}
+                                {% if form.account_type.errors %}
                                     <div class="error-message">
                                         <i class="fas fa-exclamation-circle"></i>
-                                        <span>{{ form.group.errors.0 }}</span>
+                                        <span>{{ form.account_type.errors.0 }}</span>
                                     </div>
                                 {% endif %}
                             </div>
@@ -507,11 +504,40 @@
 
 
 
+                    <!-- Datos del taller: se muestran solo si elige "Tengo un taller" -->
+                    <div id="garageFields" {% if form.account_type.value != 'garage' %}style="display: none;"{% endif %}>
+                        <div class="row">
+                            {% for field in form %}{% if field.name == 'garage_name' or field.name == 'garage_city' or field.name == 'garage_phone' %}
+                            <div class="{% if field.name == 'garage_name' %}col-12{% else %}col-md-6{% endif %}">
+                                <div class="form-floating-modern">
+                                    <input 
+                                        type="{% if field.name == 'garage_phone' %}tel{% else %}text{% endif %}"
+                                        id="{{ field.id_for_label }}"
+                                        name="{{ field.html_name }}"
+                                        value="{{ field.value|default:'' }}"
+                                        placeholder=" "
+                                        maxlength="{{ field.field.max_length }}"
+                                        class="{% if field.errors %}border-danger{% endif %}"
+                                    >
+                                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                    <i class="fas {% if field.name == 'garage_name' %}fa-warehouse{% elif field.name == 'garage_city' %}fa-map-marker-alt{% else %}fa-phone{% endif %} form-icon"></i>
+                                    {% if field.errors %}
+                                        <div class="error-message">
+                                            <i class="fas fa-exclamation-circle"></i>
+                                            <span>{{ field.errors.0 }}</span>
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% endif %}{% endfor %}
+                        </div>
+                    </div>
+
                         <!-- User Type Info -->
                         <div class="user-type-info">
                             <small>
-                                <strong style="color: #10B981;">Uso Particular:</strong> Para uso personal de sus vehículos y control de servicios.<br>
-                                <strong style="color: #10B981;">Uso Profesional:</strong> Para mecánicos que brindan servicios a múltiples clientes.
+                                <strong style="color: #10B981;">Soy particular:</strong> para llevar el control de los servicios de tus vehículos.<br>
+                                <strong style="color: #10B981;">Tengo un taller:</strong> para talleres mecánicos que atienden a muchos clientes. El taller queda pendiente de aprobación; mientras tanto ya podés usar AutoCare. Si trabajás en un taller que ya usa AutoCare, pedile al responsable que te sume.
                             </small>
                         </div>
 
@@ -586,6 +612,17 @@
 {% block extra_js %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    // Mostrar los datos del taller solo si elige "Tengo un taller"
+    const accountType = document.getElementById('{{ form.account_type.id_for_label }}');
+    const garageFields = document.getElementById('garageFields');
+    if (accountType && garageFields) {
+        const toggleGarageFields = () => {
+            garageFields.style.display = accountType.value === 'garage' ? '' : 'none';
+        };
+        accountType.addEventListener('change', toggleGarageFields);
+        toggleGarageFields();
+    }
+
     // Password toggle functionality
     const passwordToggles = document.querySelectorAll('.password-toggle');
     

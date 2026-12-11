@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+{% block content %}
+{# Mi taller: solo la ve el Responsable del taller (MyGarageView) #}
+
+<div class="container my-4">
+    <h2 class="text-center">Mi taller</h2>
+    <p class="text-center text-muted">Acá ves quiénes forman parte de tu taller y podés sumar o quitar mecánicos.</p>
+
+    <div class="row">
+        <div class="col-lg-10 mx-auto">
+
+            {# --- Datos del taller --- #}
+            <div class="card border rounded-2 shadow p-3 mb-3">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <h3 class="mb-0">{{ garage.name }}</h3>
+                        {% if garage.is_approved %}
+                            <span class="badge text-bg-success p-2"><i class="fas fa-check me-1"></i>Aprobado</span>
+                        {% else %}
+                            <span class="badge text-bg-warning p-2"><i class="fas fa-clock me-1"></i>Pendiente de aprobación</span>
+                        {% endif %}
+                    </div>
+                    <p class="text-muted mb-0 mt-2">
+                        {% if garage.city %}<i class="fas fa-map-marker-alt me-1"></i>{{ garage.city }}{% endif %}
+                        {% if garage.phone %}<span class="ms-3"><i class="fas fa-phone me-1"></i>{{ garage.phone }}</span>{% endif %}
+                    </p>
+                    {% if not garage.is_approved %}
+                        <p class="small text-muted mt-2 mb-0">
+                            Mientras tu taller no esté aprobado, tus clientes no lo van a ver en la lista de talleres.
+                            Igual podés usar AutoCare, cargar vehículos y sumar mecánicos.
+                        </p>
+                    {% endif %}
+                </div>
+            </div>
+
+            {# --- Mecánicos del taller --- #}
+            <div class="card border rounded-2 shadow p-3 mb-3">
+                <div class="card-body">
+                    <h3>Mecánicos del taller: {{ members|length }}</h3>
+                    <hr>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Nombre</th>
+                                    <th scope="col" class="d-none d-md-table-cell">Email</th>
+                                    <th scope="col">Rol</th>
+                                    <th scope="col"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for member in members %}
+                                    <tr>
+                                        <td>
+                                            {{ member.get_full_name|default:member.username }}
+                                            {# en el celular el email va debajo del nombre #}
+                                            <div class="d-md-none small text-muted text-break">{{ member.username }}</div>
+                                        </td>
+                                        <td class="d-none d-md-table-cell">{{ member.username }}</td>
+                                        <td>
+                                            {{ member.profile.get_garage_role_display }}
+                                            {% if member.profile.must_change_password %}
+                                                <br><small class="text-muted">Todavía no cambió la clave provisoria</small>
+                                            {% endif %}
+                                        </td>
+                                        <td class="text-end">
+                                            {% if member.profile.garage_role == 'mechanic' %}
+                                                <form method="post" action="{% url 'remove_mechanic' member.pk %}" class="d-inline"
+                                                      onsubmit="return confirm('¿Quitar a {{ member.get_full_name|default:member.username|escapejs }} del taller? Va a dejar de ver los autos y servicios del taller.');">
+                                                    {% csrf_token %}
+                                                    <button type="submit" class="badge text-bg-danger border-0 p-2" title="Quitar del taller">
+                                                        <i class="fas fa-user-minus"></i><span class="d-none d-md-inline ms-1">Quitar del taller</span>
+                                                    </button>
+                                                </form>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            {# --- Agregar mecánico --- #}
+            <div class="card border rounded-2 shadow p-3 mb-3" id="agregar">
+                <div class="card-body">
+                    <h3>Agregar mecánico</h3>
+                    <p class="text-muted">
+                        Creá la cuenta con una contraseña provisoria y pasásela al mecánico.
+                        La primera vez que entre, le vamos a pedir que elija una nueva.
+                    </p>
+                    <form method="post" action="{% url 'my_garage' %}#agregar" novalidate>
+                        {% csrf_token %}
+                        {% if form.non_field_errors %}
+                            <div class="alert alert-danger">{{ form.non_field_errors.0 }}</div>
+                        {% endif %}
+                        <div class="row">
+                            <div class="col-md-6">{{ form.first_name|as_crispy_field }}</div>
+                            <div class="col-md-6">{{ form.last_name|as_crispy_field }}</div>
+                        </div>
+                        <div class="row">
+                            <div class="col-12">{{ form.email|as_crispy_field }}</div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">{{ form.password1|as_crispy_field }}</div>
+                            <div class="col-md-6">{{ form.password2|as_crispy_field }}</div>
+                        </div>
+                        <div class="text-center mt-2">
+                            <button type="submit" class="btn btn-danger">
+                                <i class="fas fa-user-plus me-1"></i>Agregar mecánico
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+{% endblock %}

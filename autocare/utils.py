@@ -45,6 +45,14 @@ def get_user_garage_id(user):
     return profile.garage_id if profile else None
 
 
+def is_garage_manager(user):
+    """True si el usuario es el Responsable de un taller (puede ver "Mi taller")."""
+    if not user.is_authenticated:
+        return False
+    profile = getattr(user, 'profile', None)
+    return bool(profile and profile.garage_id and profile.garage_role == 'manager')
+
+
 def visible_vehicles(user):
     """Vehículos que el usuario puede ver: los propios y los asignados a su taller."""
     from django.db.models import Q
