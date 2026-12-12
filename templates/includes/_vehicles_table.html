@@ -35,6 +35,13 @@
                 </td>
                 <td scope="col">
                     <div class="col-xl-4 themed-grid-col">
+                        <a href="{% url 'vehicle_edit' car.id %}" class="badge text-bg-warning text-decoration-none">
+                            Editar
+                        </a>
+                    </div>
+                </td>
+                <td scope="col">
+                    <div class="col-xl-4 themed-grid-col">
                         <a href="{% url 'vehicle_delete' car.id %}" class="badge text-bg-danger text-decoration-none">
                             Eliminar
                         </a>

@@ -397,3 +397,112 @@ class MyGarageTests(TestCase):
         response = self.client.get(reverse('remove_mechanic', args=[self.mechanic.pk]))
         self.assertEqual(response.status_code, 405)
         self.assertEqual(Profile.objects.get(user=self.mechanic).garage, self.garage)
+
+
+class VehicleEditTests(TestCase):
+    """Editar vehículo: solo el dueño; el particular puede cambiar el auto de taller."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.garage = Garage.objects.create(name='Taller Uno', city='Montevideo', is_approved=True)
+        cls.other_garage = Garage.objects.create(name='Taller Dos', city='Salto', is_approved=True)
+        cls.pending_garage = Garage.objects.create(name='Taller Nuevo', city='Rivera')
+        cls.owner = User.objects.create_user('dueno@example.com', password='pass12345')
+        cls.stranger = User.objects.create_user('otro@example.com', password='pass12345')
+        cls.mechanic = make_mechanic('mecanico@example.com', cls.garage)
+        cls.new_mechanic = make_mechanic('nuevo@example.com', cls.other_garage)
+        cls.car = Vehicle.objects.create(owner=cls.owner, plate='ABC123', brand='Fiat', moddel='Uno',
+                                         year=2010, color='Rojo', mileage=1000, garage=cls.garage)
+        Service.objects.create(vehicle=cls.car, kilometers=900, garage=cls.garage, author=cls.mechanic,
+                               service_type='Cambio aceite', cost=100, coments='trabajo-taller-uno')
+
+    def url(self, car=None):
+        return reverse('vehicle_edit', args=[(car or self.car).pk])
+
+    def data(self, **extra):
+        data = {'plate': 'ABC123', 'brand': 'Fiat', 'moddel': 'Uno', 'year': 2010,
+                'color': 'Rojo', 'mileage': 1000, 'garage': self.garage.pk}
+        data.update(extra)
+        return data
+
+    def test_only_owner_can_edit(self):
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(self.url()).status_code, 200)
+        # ni otro usuario ni el mecánico del taller pueden editar el auto del cliente
+        for user in (self.stranger, self.mechanic):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(self.url()).status_code, 404, user.username)
+            self.assertEqual(self.client.post(self.url(), self.data(color='Verde')).status_code, 404)
+        self.car.refresh_from_db()
+        self.assertEqual(self.car.color, 'Rojo')
+
+    def test_anonymous_is_sent_to_login(self):
+        response = self.client.get(self.url())
+        self.assertTrue(response['Location'].startswith(reverse('login')))
+
+    def test_owner_edits_vehicle_data(self):
+        self.client.force_login(self.owner)
+        response = self.client.post(self.url(), self.data(color='Verde', mileage=1500))
+        self.assertRedirects(response, reverse('vehicle_detail', args=[self.car.pk]), fetch_redirect_response=False)
+        self.car.refresh_from_db()
+        self.assertEqual((self.car.color, self.car.mileage, self.car.garage), ('Verde', 1500, self.garage))
+
+    def test_owner_changes_garage(self):
+        self.client.force_login(self.owner)
+        self.client.post(self.url(), self.data(garage=self.other_garage.pk))
+        self.car.refresh_from_db()
+        self.assertEqual(self.car.garage, self.other_garage)
+        # el aviso confirma el taller nuevo
+        self.assertContains(self.client.get(reverse('vehicle_detail', args=[self.car.pk])), 'Taller Dos – Salto')
+        # el taller anterior ya no ve el auto; el nuevo sí, pero sin los servicios del anterior
+        self.client.force_login(self.mechanic)
+        self.assertEqual(self.client.get(reverse('vehicle_detail', args=[self.car.pk])).status_code, 404)
+        self.client.force_login(self.new_mechanic)
+        response = self.client.get(reverse('vehicle_detail', args=[self.car.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'trabajo-taller-uno')
+        # el dueño sigue viendo todo el historial
+        self.client.force_login(self.owner)
+        self.assertContains(self.client.get(reverse('vehicle_detail', args=[self.car.pk])), 'trabajo-taller-uno')
+
+    def test_owner_removes_garage(self):
+        self.client.force_login(self.owner)
+        self.client.post(self.url(), self.data(garage=''))
+        self.car.refresh_from_db()
+        self.assertIsNone(self.car.garage)
+
+    def test_unapproved_garage_cannot_be_chosen(self):
+        self.client.force_login(self.owner)
+        self.assertNotContains(self.client.get(self.url()), 'Taller Nuevo')
+        response = self.client.post(self.url(), self.data(garage=self.pending_garage.pk))
+        self.assertEqual(response.status_code, 200)  # vuelve a mostrar el formulario con el error
+        self.car.refresh_from_db()
+        self.assertEqual(self.car.garage, self.garage)
+
+    def test_current_unapproved_garage_is_kept_when_editing_other_data(self):
+        # si el auto ya está en un taller sin aprobar (por ejemplo, asignado desde el admin),
+        # el dueño puede editar otros datos sin perderlo
+        Vehicle.objects.filter(pk=self.car.pk).update(garage=self.pending_garage)
+        self.client.force_login(self.owner)
+        self.client.post(self.url(), self.data(garage=self.pending_garage.pk, color='Azul'))
+        self.car.refresh_from_db()
+        self.assertEqual((self.car.color, self.car.garage), ('Azul', self.pending_garage))
+
+    def test_mechanic_edits_own_car_without_garage_field(self):
+        own = Vehicle.objects.create(owner=self.mechanic, plate='TAL001', brand='Ford', moddel='Ka',
+                                     year=2015, color='Gris', mileage=10, garage=self.garage)
+        self.client.force_login(self.mechanic)
+        response = self.client.get(self.url(own))
+        self.assertNotIn('garage', response.context['form'].fields)
+        # aunque mande otro taller, el auto sigue en el suyo
+        self.client.post(self.url(own), self.data(plate='TAL001', garage=self.other_garage.pk, color='Negro'))
+        own.refresh_from_db()
+        self.assertEqual((own.color, own.garage), ('Negro', self.garage))
+
+    def test_edit_buttons_only_for_owner(self):
+        edit_url = self.url()
+        self.client.force_login(self.owner)
+        self.assertContains(self.client.get(reverse('vehicle_detail', args=[self.car.pk])), edit_url)
+        self.assertContains(self.client.get(reverse('profile')), edit_url)
+        self.client.force_login(self.mechanic)
+        self.assertNotContains(self.client.get(reverse('vehicle_detail', args=[self.car.pk])), edit_url)

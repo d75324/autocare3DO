@@ -55,6 +55,11 @@
                         <a href="{% url 'download_csv' vehicle.id %}" class="badge text-bg-secondary text-decoration-none p-2">
                             + Descargar CSV
                         </a>
+                        {% if vehicle.owner == request.user %}
+                            <a href="{% url 'vehicle_edit' vehicle.id %}" class="badge text-bg-warning text-decoration-none p-2">
+                                Editar vehículo
+                            </a>
+                        {% endif %}
                     </div>
                  </div>
             </div>

@@ -13,8 +13,8 @@ from django.db import transaction
 from django.http import Http404
 from django.contrib.auth.models import Group, User
 from django.contrib import messages
-from django.urls import reverse_lazy
-from django.views.generic.edit import DeleteView
+from django.urls import reverse, reverse_lazy
+from django.views.generic.edit import DeleteView, UpdateView
 from django.contrib.auth.views import LoginView
 from autocare.forms import LoginForm
 import csv, logging
@@ -299,6 +299,37 @@ class ServicesView(LoginRequiredMixin, ListView):
 
 class VehicleServiceListView(TemplateView):
     pass
+
+
+class VehicleUpdateView(LoginRequiredMixin, UpdateView):
+    """Editar los datos del auto y, si el dueño quiere, cambiarlo de taller.
+    Solo el dueño puede editarlo; a cualquier otro usuario se le responde 404."""
+    model = Vehicle
+    form_class = VehicleForm
+    template_name = 'vehicle_edit.html'
+
+    def get_queryset(self):
+        return Vehicle.objects.filter(owner=self.request.user)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['user'] = self.request.user  # el mecánico no ve el campo taller
+        return kwargs
+
+    def form_valid(self, form):
+        old_garage_id = Vehicle.objects.filter(pk=self.object.pk).values_list('garage_id', flat=True).first()
+        response = super().form_valid(form)
+        if self.object.garage_id != old_garage_id:
+            if self.object.garage:
+                messages.success(self.request, f'Listo: el vehículo {self.object.plate} ahora está asignado a {self.object.garage}.')
+            else:
+                messages.success(self.request, f'Listo: el vehículo {self.object.plate} ya no tiene taller asignado.')
+        else:
+            messages.success(self.request, f'Se guardaron los cambios del vehículo {self.object.plate}.')
+        return response
+
+    def get_success_url(self):
+        return reverse('vehicle_detail', args=[self.object.pk])
 
 
 class VehicleDeleteView(LoginRequiredMixin, DeleteView):

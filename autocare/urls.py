@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import HomeView, PricingView, RegisterView, VersionesView, CeroView, ProfileView, VehicleListView, AddServiceView, ServicesView, VehicleServiceListView, VehicleDetailView, VehicleDeleteView, DownloadCSVView, MechanicsView, MyGarageView, RemoveMechanicView
+from .views import HomeView, PricingView, RegisterView, VersionesView, CeroView, ProfileView, VehicleListView, AddServiceView, ServicesView, VehicleServiceListView, VehicleDetailView, VehicleDeleteView, DownloadCSVView, MechanicsView, MyGarageView, RemoveMechanicView, VehicleUpdateView
 from autocare.views import CustomLoginView
 from django.contrib.auth import views as auth_views
 
@@ -13,6 +13,7 @@ urlpatterns = [
     path('versiones/', VersionesView.as_view(), name='versiones'),
     path('profile/', ProfileView.as_view(), name='profile'),
     path('servicelist/', ServicesView.as_view(), name='servicelist'),
+    path('vehicles/<int:pk>/editar/', VehicleUpdateView.as_view(), name='vehicle_edit'),
     path('vehicles/<int:pk>/delete/', VehicleDeleteView.as_view(), name='vehicle_delete'),
     path('login/', CustomLoginView.as_view(), name='login'),
     path('services/download/<int:vehicle_id>/', DownloadCSVView.as_view(), name='download_csv'),

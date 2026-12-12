@@ -223,7 +223,11 @@ class VehicleForm(forms.ModelForm):
             # Con user (pantalla de alta) solo se ofrecen talleres aprobados; en el admin, todos.
             garages = Garage.objects.all()
             if user is not None:
-                garages = garages.filter(is_approved=True)
+                approved = Q(is_approved=True)
+                # al editar, el taller que ya tiene el auto sigue en la lista aunque no esté aprobado
+                if self.instance.pk and self.instance.garage_id:
+                    approved |= Q(pk=self.instance.garage_id)
+                garages = garages.filter(approved)
             self.fields['garage'].queryset = garages
             self.fields['garage'].label = 'Taller'
             self.fields['garage'].empty_label = 'Sin taller asignado'
