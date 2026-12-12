@@ -31,7 +31,6 @@ psutil==7.2.2
 pure_eval==0.2.3
 Pygments==2.19.2
 python-dateutil==2.9.0.post0
-python-decouple==3.8
 python-discovery==1.2.0
 python-dotenv==1.1.1
 pyzmq==27.1.0
