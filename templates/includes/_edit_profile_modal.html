@@ -1,5 +1,9 @@
-{# Modal para editar perfil. Se incluye en base.html (solo usuarios autenticados).
-   Hace POST a 'profile', así funciona desde cualquier página. #}
+{% comment %}
+  Modal para editar perfil. Se incluye en base.html (solo usuarios autenticados).
+  Hace POST a 'profile', así funciona desde cualquier página.
+  (Los comentarios de varias líneas van entre comment/endcomment: el formato con
+  llaves y numeral solo funciona en una línea.)
+{% endcomment %}
 <div class="modal fade" id="editProfileModal" tabindex="-1" aria-labelledby="editProfileModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
