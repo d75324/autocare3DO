@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+{% block content %}
+{# Editar vehículo: solo lo ve el dueño del auto (VehicleUpdateView) #}
+
+<div class="container my-4">
+    <h2 class="text-center">Editar vehículo {{ vehicle.plate }}</h2>
+    <p class="text-center text-muted">Corregí los datos del vehículo o cambiá el taller que lo atiende.</p>
+
+    <div class="row">
+        <div class="col-lg-10 mx-auto">
+            <div class="card border rounded-2 shadow p-3 mb-3">
+                <div class="card-body">
+                    <form method="post" novalidate>
+                        {% csrf_token %}
+                        {% if form.non_field_errors %}
+                            <div class="alert alert-danger">{{ form.non_field_errors.0 }}</div>
+                        {% endif %}
+                        <div class="row">
+                            <div class="col-6 col-md-3">{{ form.plate|as_crispy_field }}</div>
+                            <div class="col-6 col-md-3">{{ form.brand|as_crispy_field }}</div>
+                            <div class="col-6 col-md-3">{{ form.moddel|as_crispy_field }}</div>
+                            <div class="col-6 col-md-3">{{ form.year|as_crispy_field }}</div>
+                        </div>
+                        <div class="row mt-md-3">
+                            <div class="col-6 col-md-4">{{ form.color|as_crispy_field }}</div>
+                            <div class="col-6 col-md-4">{{ form.mileage|as_crispy_field }}</div>
+                            {% if form.garage %}
+                                <div class="col-12 col-md-4">{{ form.garage|as_crispy_field }}</div>
+                            {% endif %}
+                        </div>
+
+                        {% if form.garage %}
+                            <div class="alert alert-info small mt-2 mb-0">
+                                <i class="fas fa-info-circle me-1"></i>
+                                Si cambiás de taller, el taller anterior deja de ver este vehículo y el nuevo
+                                no ve los servicios que hizo el anterior. Si querés que el nuevo taller conozca
+                                el historial, descargá el CSV y compartíselo.
+                            </div>
+                        {% endif %}
+
+                        <div class="d-flex flex-wrap justify-content-center gap-2 mt-4">
+                            <button class="btn btn-danger" type="submit">Guardar cambios</button>
+                            <a href="{% url 'vehicle_detail' vehicle.pk %}" class="btn btn-outline-secondary">Cancelar</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
